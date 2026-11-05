@@ -24,6 +24,7 @@ const FILES: &[(&str, &str)] = web_files![
     "header/branches.js",
     "header/projects.js",
     "header/settings.js",
+    "header/update.js",
     "i18n/en.js",
     "i18n/fr.js",
     "history/graph.js",
@@ -39,6 +40,7 @@ const FILES: &[(&str, &str)] = web_files![
     "shared/picker.js",
     "shared/prefs.js",
     "shared/state.js",
+    "shared/version.js",
 ];
 
 pub fn get(path: &str) -> Option<Asset> {

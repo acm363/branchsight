@@ -50,6 +50,10 @@ so a link, an image or a hidden form can neither change anything nor make git ru
 downloaded repository's own configuration could otherwise run commands. The page also ships a Content Security
 Policy that only allows its own scripts.
 
+Besides the fetches and pushes you ask git for, the page makes one request of its own: at most once a day it reads
+the latest release's version from `api.github.com`, sending nothing about your repositories. Turn it off with
+☰ › Help › **Check GitHub for new versions**.
+
 ## Your credentials stay yours
 
 Fetching and deleting a remote branch use git's own credential handling: your SSH agent, your credential manager.
