@@ -14,6 +14,9 @@
 | auto | fetch every 2 minutes while the window is visible |
 | ⟳ | reload now |
 
+When a newer release is out, a banner under the header names it until you press **Hide**; it comes back for the
+release after.
+
 ## Menu
 
 | Menu | Item |

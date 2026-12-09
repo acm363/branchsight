@@ -6,6 +6,7 @@ import { newerVersion } from '../shared/version.js';
 const LATEST_RELEASE = 'https://api.github.com/repos/acm363/branchsight/releases/latest';
 // GitHub allows 60 unauthenticated API requests an hour per address.
 const RECHECK_MS = 24 * 60 * 60 * 1000;
+const POLL_MS = 60 * 60 * 1000;
 
 let running = null;
 let available = null;
@@ -27,6 +28,8 @@ function show() {
   notice.hidden = !available;
   notice.textContent = available ? t('update.available', { version: available }) : '';
   $('mainmenu').classList.toggle('has-update', Boolean(available));
+  $('update-banner').hidden = !available || prefs.get('hiddenUpdate') === available;
+  $('update-banner-text').textContent = notice.textContent;
 }
 
 async function check() {
@@ -39,11 +42,17 @@ export function start(version) {
   running = version;
   $('check-updates').checked = enabled();
   check();
+  setInterval(check, POLL_MS);
 }
 
 $('check-updates').addEventListener('change', e => {
   prefs.set('checkUpdates', e.target.checked);
   check();
+});
+
+$('update-hide').addEventListener('click', () => {
+  prefs.set('hiddenUpdate', available);
+  show();
 });
 
 onLocaleChange(show);

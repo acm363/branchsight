@@ -23,6 +23,7 @@ export const en = {
     'menu.help': 'Help',
     'menu.checkUpdates': 'Check GitHub for new versions',
     'update.available': 'BranchSight {version} is available: github.com/acm363/branchsight/releases',
+    'update.hide': 'Hide',
     'title.smaller': 'Smaller text',
     'title.bigger': 'Larger text',
     'title.resetSize': 'Default size',

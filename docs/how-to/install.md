@@ -45,10 +45,10 @@ program holds the port: pick another with `--port 7421`.
 
 ## Update
 
-When a newer release is out, a dot appears on ☰ and ☰ › Help names the version. Download it from
-[Releases](https://github.com/acm363/branchsight/releases) and install it as above, over the old one; your settings
-are kept. On Debian and Ubuntu, `sudo apt install ./BranchSight_*.deb` replaces the installed version. Download
-the `branchsight` command again the same way.
+When a newer release is out, a banner under the header and ☰ › Help name the version, and a dot appears on ☰. Download
+it from [Releases](https://github.com/acm363/branchsight/releases) and install it as above, over the old one; your
+settings are kept. On Debian and Ubuntu, `sudo apt install ./BranchSight_*.deb` replaces the installed version. Download
+the `branchsight-cli` command again the same way.
 
 ## Upgrade a Linux package to a build with the same version
 

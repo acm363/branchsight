@@ -28,7 +28,7 @@ In the webview's local storage, never in the repositories:
 
 | Scope | Keys |
 |---|---|
-| every project | `branchsight:theme`, `branchsight:fontSize`, `branchsight:cols`, `branchsight:recent`, `branchsight:last`, `branchsight:diffMode`, `branchsight:diffSplit`, `branchsight:termDock`, `branchsight:termShell`, `branchsight:termHeight`, `branchsight:termWidth` (desktop app), `branchsight:checkUpdates`, `branchsight:latestRelease` |
+| every project | `branchsight:theme`, `branchsight:fontSize`, `branchsight:cols`, `branchsight:recent`, `branchsight:last`, `branchsight:diffMode`, `branchsight:diffSplit`, `branchsight:termDock`, `branchsight:termShell`, `branchsight:termHeight`, `branchsight:termWidth` (desktop app), `branchsight:checkUpdates`, `branchsight:latestRelease`, `branchsight:hiddenUpdate` |
 | one project | `branchsight:<repository path>:` `sel` (branches), `limit`, `remote`, `tag`, `autoFetch`, `detailWidth` |
 
 Deleting the folder or the keys returns BranchSight to its defaults.

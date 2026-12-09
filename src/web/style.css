@@ -132,6 +132,8 @@ body.start #picker, body.start #headref, body.start #count, body.start #limit, b
 .ref.remote-only svg { color: var(--c); }
 .ref.tag { border-color: var(--dim); color: var(--fg); border-style: dashed; }
 .ref.tag svg { color: var(--tag); }
+#update-banner { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--remote) 14%, var(--bg)); user-select: text; }
+#update-banner[hidden] { display: none; }
 #operation { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--tag) 16%, var(--bg)); }
 #operation[hidden] { display: none; }
 #operation .danger { color: var(--rm); border-color: var(--rm); }
