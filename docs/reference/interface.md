@@ -4,7 +4,7 @@
 
 | Element | Role |
 |---|---|
-| ☰ | menu: File, View, Help |
+| ☰ | menu: File, View, Help; a dot when a newer release is out |
 | project chip | the open project; click it or press `p` to switch |
 | branch picker | which branches the graph shows; type to filter, `enter` or click to toggle |
 | commit count | commits shown; `(limit)` when the limit cut the history |
@@ -14,13 +14,16 @@
 | auto | fetch every 2 minutes while the window is visible |
 | ⟳ | reload now |
 
+When a newer release is out, a banner under the header names it until you press **Hide**; it comes back for the
+release after.
+
 ## Menu
 
 | Menu | Item |
 |---|---|
 | File | Open project… · Close project (next launch starts on the picker) |
 | View | Text size `−` `+` `reset` · Theme `System` `Light` `Dark` · Diff panel `Right` `Bottom` · Terminal `Bottom` `Right` `Left` (desktop app) · Language |
-| Help | keyboard and mouse shortcuts · version |
+| Help | keyboard and mouse shortcuts · version · the newer release, if any · Check GitHub for new versions |
 
 ## Keyboard
 

@@ -43,7 +43,7 @@ header { display: flex; align-items: center; gap: 10px; padding: 6px 10px; borde
 #mainmenu .logo, #start-title img { width: 16px; height: 16px; }
 #mainmenu .logo { margin-right: 4px; }
 .mb { position: relative; }
-.mb-btn { display: grid; place-items: center; border: 0; background: none; padding: 4px 6px; }
+.mb-btn { position: relative; display: grid; place-items: center; border: 0; background: none; padding: 4px 6px; }
 .mb-btn:hover, .mb.open .mb-btn { background: var(--hover); }
 .mb-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 11; min-width: 160px; padding: 4px 0; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 8px 28px rgba(0,0,0,.18); }
 .mb-menu[hidden] { display: none; }
@@ -69,6 +69,10 @@ kbd { justify-self: start; font: calc(var(--fs) - 2px) var(--mono); border: 1px 
 .sub-menu kbd { margin-left: 12px; }
 .keys kbd { margin-left: 0; }
 .sub-menu .about { padding: 6px 14px 4px; border-top: 1px solid var(--line); color: var(--dim); font-size: calc(var(--fs) - 1.5px); white-space: nowrap; user-select: text; }
+.sub-menu #update { border-top: 0; padding-top: 0; color: var(--remote); }
+.sub-menu label.mrow { cursor: pointer; }
+#mainmenu.has-update .mb-btn::after { content: ''; position: absolute; top: 2px; right: 2px; width: 6px; height: 6px; border-radius: 50%; background: var(--remote); }
+#mainmenu.has-update #help-label::after { content: ' ●'; color: var(--remote); }
 #proj-chip { display: flex; align-items: center; gap: 7px; border: 0; background: none; padding: 3px 8px; font-weight: 600; }
 #proj-chip:hover { background: var(--hover); }
 #proj-chip .caret { color: var(--dim); font-weight: 400; }
@@ -128,6 +132,8 @@ body.start #picker, body.start #headref, body.start #count, body.start #limit, b
 .ref.remote-only svg { color: var(--c); }
 .ref.tag { border-color: var(--dim); color: var(--fg); border-style: dashed; }
 .ref.tag svg { color: var(--tag); }
+#update-banner { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--remote) 14%, var(--bg)); user-select: text; }
+#update-banner[hidden] { display: none; }
 #operation { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--tag) 16%, var(--bg)); }
 #operation[hidden] { display: none; }
 #operation .danger { color: var(--rm); border-color: var(--rm); }

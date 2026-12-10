@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://api.github.com">
 <title>BranchSight</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css">
@@ -46,7 +46,7 @@
             </div>
           </div>
         </div>
-        <div class="sub"><div class="sub-label"><span data-i18n="menu.help">Help</span><span>›</span></div>
+        <div class="sub"><div class="sub-label"><span id="help-label" data-i18n="menu.help">Help</span><span>›</span></div>
           <div class="sub-menu help">
             <div class="keys">
               <kbd>p</kbd><span data-i18n="help.open">open a project</span>
@@ -66,6 +66,8 @@
               <kbd>] [</kbd><span data-i18n="help.brackets">diff view: next, previous file</span>
             </div>
             <div class="about" id="about"></div>
+            <div class="about" id="update" hidden></div>
+            <label class="mrow"><input type="checkbox" id="check-updates"> <span data-i18n="menu.checkUpdates">Check GitHub for new versions</span></label>
           </div>
         </div>
       </div>
@@ -110,6 +112,11 @@
   <label class="auto" data-i18n-title="title.auto" title="Fetch every 2 minutes while this tab is visible"><input type="checkbox" id="auto-fetch"> <span data-i18n="auto">auto</span></label>
   <button id="reload" data-i18n-title="title.reload" title="Reload (r) · local changes are picked up automatically">⟳</button>
 </header>
+<div id="update-banner" hidden>
+  <span id="update-banner-text"></span>
+  <span class="spacer"></span>
+  <button id="update-hide" data-i18n="update.hide">Hide</button>
+</div>
 <div id="operation" hidden>
   <span id="operation-text"></span>
   <span class="spacer"></span>

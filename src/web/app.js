@@ -13,6 +13,7 @@ import * as settings from './header/settings.js';
 import * as search from './history/search.js';
 import { commitAt, state } from './shared/state.js';
 import * as sync from './history/sync.js';
+import * as update from './header/update.js';
 
 function select(i, { open = false, scroll = 'nearest' } = {}) {
   if (!state.entries.length) return;
@@ -125,6 +126,7 @@ async function init() {
   const context = await getJson('/api/context');
   projects.useRoots(context.roots);
   $('about').textContent = `BranchSight ${context.version} · MIT · github.com/acm363/branchsight`;
+  update.start(context.version);
   const path = await resolveRepo(context.default);
   if (!path) return projects.showStart();
   setRepo(path);
