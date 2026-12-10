@@ -1,16 +1,13 @@
 #![allow(dead_code)]
 
 use std::fs;
-use std::io::{Read, Write};
-use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::thread;
 
+use branchsight::api;
 use branchsight::config::Config;
-use branchsight::http::{self, PAGE_HEADER};
 use branchsight::url::encode;
 use serde_json::Value;
 
@@ -103,44 +100,29 @@ pub fn clone(sb: &Sandbox, origin: &Path, name: &str) -> PathBuf {
     target
 }
 
-pub fn start(roots: Vec<PathBuf>, default_repo: Option<PathBuf>) -> u16 {
-    let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
-    let port = server.server_addr().to_ip().unwrap().port();
-    let config = Arc::new(Config { roots, default_repo, confine: true });
-    thread::spawn(move || http::serve(server, config));
-    port
+pub struct Server(Arc<Config>);
+
+pub fn start(roots: Vec<PathBuf>, default_repo: Option<PathBuf>) -> Server {
+    Server(Arc::new(Config { roots, default_repo, confine: true }))
 }
 
-pub fn request(port: u16, method: &str, path: &str, headers: &[(&str, &str)]) -> Reply {
-    let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
-    let extra: String = headers.iter().map(|(k, v)| format!("{k}: {v}\r\n")).collect();
-    let has_host = headers.iter().any(|(k, _)| k.eq_ignore_ascii_case("host"));
-    let host = if has_host { String::new() } else { format!("Host: localhost:{port}\r\n") };
-    write!(stream, "{method} {path} HTTP/1.0\r\n{host}{extra}Content-Length: 0\r\n\r\n").unwrap();
-    let mut raw = String::new();
-    stream.read_to_string(&mut raw).unwrap();
-    let (head, body) = raw.split_once("\r\n\r\n").unwrap();
-    let status = head.split(' ').nth(1).unwrap().parse().unwrap();
-    let content_type = head
-        .lines()
-        .find_map(|l| l.strip_prefix("Content-Type: ").or_else(|| l.strip_prefix("content-type: ")))
-        .unwrap_or("")
-        .to_owned();
-    Reply { status, content_type, body: body.to_owned() }
+pub fn reply(server: &Server, path: &str) -> Reply {
+    let r = api::respond(&server.0, false, path);
+    Reply { status: r.status, content_type: r.content_type.to_owned(), body: r.body }
 }
 
-pub fn get(port: u16, path: &str) -> (u16, String) {
-    let reply = request(port, "GET", path, &[(PAGE_HEADER, "1")]);
-    (reply.status, reply.body)
+pub fn get(server: &Server, path: &str) -> (u16, String) {
+    let r = reply(server, path);
+    (r.status, r.body)
 }
 
-pub fn post(port: u16, path: &str) -> (u16, String) {
-    let reply = request(port, "POST", path, &[(PAGE_HEADER, "1")]);
-    (reply.status, reply.body)
+pub fn post(server: &Server, path: &str) -> (u16, String) {
+    let r = api::respond(&server.0, true, path);
+    (r.status, r.body)
 }
 
-pub fn json(port: u16, path: &str) -> Value {
-    let (status, body) = get(port, path);
+pub fn json(server: &Server, path: &str) -> Value {
+    let (status, body) = get(server, path);
     assert_eq!(status, 200, "{path}: {body}");
     serde_json::from_str(&body).unwrap()
 }

@@ -1,30 +1,28 @@
 # Architecture
 
-BranchSight is one Rust core with two ways in, and one web page on top.
+BranchSight is one Rust core with one web page on top, in a desktop app.
 
 ```text
-            desktop app (Tauri)                branchsight-cli serve
-   ┌──────────────────────────────────┐   ┌───────────────────────────────┐
-   │ webview ── IPC: invoke("api") ──┐ │   │ browser ── HTTP on loopback ─┐ │
-   └─────────────────────────────────┼─┘   └──────────────────────────────┼─┘
-                                     ▼                                    ▼
-                               api::respond(method, "/api/…")    ← one routing table
+                desktop app (Tauri)
+   ┌─────────────────────────────────────┐
+   │ webview ── IPC: invoke("api") ──┐    │
+   └─────────────────────────────────┼────┘
+                                     ▼
+                           api::respond(method, "/api/…")   ← one routing table
                                      │
                           src/git/ ── runs the git binary
 ```
 
-## One page, two transports
+## One page, one core
 
-The page in `src/web/` does not know where it runs. In the desktop app it calls the Rust core through Tauri's IPC
-channel; in a browser it calls the same routes over HTTP. Both end in `api::respond`, so the end-to-end tests,
-which go through HTTP, also cover what the app does. The page is plain ES modules grouped by what they show:
-`history/` the graph and its loading, `changes/` the files panel and the diff view, `header/` the pickers and the
-menu, `actions/` the git commands and the right-click menu, `shared/` the small helpers every part uses. Pure
-modules such as `history/graph.js` and `changes/diffview.js` are covered by the node tests.
+The page in `src/web/` calls the Rust core through Tauri's IPC channel; every call ends in `api::respond`, which the
+end-to-end tests drive directly. The page is plain ES modules grouped by what they show: `history/` the graph and its
+loading, `changes/` the files panel and the diff view, `header/` the pickers and the menu, `actions/` the git commands
+and the right-click menu, `shared/` the small helpers every part uses. Pure modules such as `history/graph.js` and
+`changes/diffview.js` are covered by the node tests.
 
 The desktop app opens **no network port**: on a machine shared with other users, a port on `127.0.0.1` would let any
-of them read your repositories. `serve` does open one, on loopback only, for the cases where the app cannot reach the
-repository (see [use it remotely](../how-to/use-remotely.md)).
+of them read your repositories, so BranchSight never opens one.
 
 ## The real git, not a re-implementation
 
