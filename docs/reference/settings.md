@@ -24,11 +24,10 @@ In the webview's local storage, never in the repositories:
 | desktop, Linux | `~/.local/share/com.acm363.branchsight/localstorage/` |
 | desktop, macOS | `~/Library/WebKit/com.acm363.branchsight/` |
 | desktop, Windows | `%LOCALAPPDATA%\com.acm363.branchsight\EBWebView\` |
-| `branchsight-cli serve` | your browser's storage for that address; `localhost:7420` and `127.0.0.1:7420` are separate |
 
 | Scope | Keys |
 |---|---|
-| every project | `branchsight:theme`, `branchsight:fontSize`, `branchsight:cols`, `branchsight:recent`, `branchsight:last`, `branchsight:diffMode`, `branchsight:diffSplit`, `branchsight:termDock`, `branchsight:termShell`, `branchsight:termHeight`, `branchsight:termWidth` (desktop app), `branchsight:checkUpdates`, `branchsight:latestRelease`, `branchsight:hiddenUpdate` |
+| every project | `branchsight:theme`, `branchsight:fontSize`, `branchsight:cols`, `branchsight:recent`, `branchsight:last`, `branchsight:diffMode`, `branchsight:diffSplit`, `branchsight:termDock`, `branchsight:termShell`, `branchsight:termHeight`, `branchsight:termWidth`, `branchsight:checkUpdates`, `branchsight:latestRelease`, `branchsight:hiddenUpdate` |
 | one project | `branchsight:<repository path>:` `sel` (branches), `limit`, `remote`, `tag`, `autoFetch`, `detailWidth` |
 
 Deleting the folder or the keys returns BranchSight to its defaults.

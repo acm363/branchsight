@@ -25,10 +25,10 @@ fn commit_lists_every_file_with_its_status_counts_and_rename_source() {
     fs::write(repo.join("logo.png"), [0x89, b'P', b'N', b'G', 0, 1, 2]).unwrap();
     fs::write(repo.join("kept.txt"), "kept\nmore\n").unwrap();
     let head = commit_all(&repo, "reshuffle");
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
 
     // When.
-    let shown = json(port, &format!("/api/commit?{}&h={head}", repo_query(&repo)));
+    let shown = json(&server, &format!("/api/commit?{}&h={head}", repo_query(&repo)));
 
     // Then.
     let files = &shown["files"];
@@ -58,10 +58,10 @@ fn a_file_that_becomes_a_symlink_keeps_its_own_diff() {
     std::os::unix::fs::symlink("a.txt", repo.join("link")).unwrap();
     fs::write(repo.join("z.txt"), "z changed\n").unwrap();
     let head = commit_all(&repo, "typechange");
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
 
     // When.
-    let shown = json(port, &format!("/api/commit?{}&h={head}", repo_query(&repo)));
+    let shown = json(&server, &format!("/api/commit?{}&h={head}", repo_query(&repo)));
 
     // Then.
     assert_eq!(file(&shown["files"], "link")["status"], "T");
@@ -83,10 +83,10 @@ fn a_merge_conflict_keeps_each_file_with_its_own_diff() {
     git(&repo, &["checkout", "-q", "main"]);
     commit(&repo, "a.txt", "main");
     assert!(!git_succeeds(&repo, &["merge", "-q", "side"]), "the merge stops on the conflict");
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
 
     // When.
-    let worktree = json(port, &format!("/api/worktree?{}", repo_query(&repo)));
+    let worktree = json(&server, &format!("/api/worktree?{}", repo_query(&repo)));
 
     // Then.
     let staged = &worktree["staged"];
@@ -95,7 +95,7 @@ fn a_merge_conflict_keeps_each_file_with_its_own_diff() {
     assert!(patch_of(staged, "m.txt").contains("+merged cleanly"));
     assert_eq!(paths(&worktree["unstaged"]["files"]), ["a.txt"], "a conflicted file is listed once");
     assert!(patch_of(&worktree["unstaged"], "a.txt").contains("<<<<<<<"));
-    let whole = json(port, &format!("/api/filediff?{}&kind=unstaged&path=a.txt", repo_query(&repo)));
+    let whole = json(&server, &format!("/api/filediff?{}&kind=unstaged&path=a.txt", repo_query(&repo)));
     let patch = whole["patch"].as_str().unwrap();
     assert!(patch.contains("diff --git a/a.txt b/a.txt") && patch.contains("+<<<<<<<") && patch.contains("\n main\n"), "the diff view gets a plain two-sided diff against the checked-out side: {patch}");
 }
@@ -108,13 +108,13 @@ fn a_repository_without_commits_shows_its_staged_files() {
     init(&repo);
     fs::write(repo.join("first.txt"), "hello\n").unwrap();
     git(&repo, &["add", "first.txt"]);
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
     let q = repo_query(&repo);
 
     // When.
-    let log = json(port, &format!("/api/commits?{q}"));
-    let state = json(port, &format!("/api/state?{q}"));
-    let worktree = json(port, &format!("/api/worktree?{q}"));
+    let log = json(&server, &format!("/api/commits?{q}"));
+    let state = json(&server, &format!("/api/state?{q}"));
+    let worktree = json(&server, &format!("/api/worktree?{q}"));
 
     // Then.
     assert_eq!(log["commits"], json!([]));
@@ -135,10 +135,10 @@ fn a_merge_is_shown_against_its_first_parent() {
     commit(&repo, "main.txt", "main work");
     git(&repo, &["merge", "-q", "--no-ff", "topic", "-m", "merge topic"]);
     let merge = git(&repo, &["rev-parse", "HEAD"]);
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
 
     // When.
-    let shown = json(port, &format!("/api/commit?{}&h={merge}", repo_query(&repo)));
+    let shown = json(&server, &format!("/api/commit?{}&h={merge}", repo_query(&repo)));
 
     // Then.
     assert_eq!(paths(&shown["files"]), ["topic.txt"]);
@@ -154,12 +154,12 @@ fn compare_shows_every_change_between_two_commits() {
     let from = commit(&repo, "a.txt", "A");
     commit(&repo, "b.txt", "B");
     let to = commit(&repo, "c.txt", "C");
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
     let q = repo_query(&repo);
 
     // When.
-    let compared = json(port, &format!("/api/compare?{q}&from={from}&to={to}"));
-    let refused: Vec<u16> = ["--output=x", "HEAD", "deadbeefdeadbeef"].iter().map(|bad| get(port, &format!("/api/compare?{q}&from={from}&to={}", encode(bad))).0).collect();
+    let compared = json(&server, &format!("/api/compare?{q}&from={from}&to={to}"));
+    let refused: Vec<u16> = ["--output=x", "HEAD", "deadbeefdeadbeef"].iter().map(|bad| get(&server, &format!("/api/compare?{q}&from={from}&to={}", encode(bad))).0).collect();
 
     // Then.
     assert_eq!(paths(&compared["files"]), ["b.txt", "c.txt"], "the starting commit's own change is not part of it");
@@ -178,12 +178,12 @@ fn worktree_splits_staged_unstaged_and_untracked_changes() {
     git(&repo, &["add", "staged.txt"]);
     fs::write(repo.join("edited.txt"), "two, not staged\n").unwrap();
     fs::write(repo.join("new.txt"), "brand new\n").unwrap();
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
     let q = repo_query(&repo);
 
     // When.
-    let state = json(port, &format!("/api/state?{q}"));
-    let worktree = json(port, &format!("/api/worktree?{q}"));
+    let state = json(&server, &format!("/api/state?{q}"));
+    let worktree = json(&server, &format!("/api/worktree?{q}"));
 
     // Then.
     assert_eq!(state["status"], json!({ "staged": 1, "unstaged": 1, "untracked": 1, "conflicts": 0 }));
@@ -206,10 +206,10 @@ fn a_large_patch_is_cut_but_its_file_list_and_counts_stay_complete() {
     fs::write(repo.join("big.lock"), big).unwrap();
     fs::write(repo.join("zz-small.txt"), "small\n").unwrap();
     let head = commit_all(&repo, "vendor");
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
 
     // When.
-    let shown = json(port, &format!("/api/commit?{}&h={head}", repo_query(&repo)));
+    let shown = json(&server, &format!("/api/commit?{}&h={head}", repo_query(&repo)));
 
     // Then.
     assert_eq!(shown["truncated"], true);
@@ -232,9 +232,9 @@ fn file_diff_returns_the_whole_file_for_each_source() {
     let second = commit_all(&repo, "rename line 15");
     fs::write(repo.join("long.txt"), lines.replace("line 2\n", "line two\n")).unwrap();
     fs::write(repo.join("fresh.txt"), "hello\n").unwrap();
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
     let q = repo_query(&repo);
-    let diff = |extra: &str| json(port, &format!("/api/filediff?{q}&{extra}"))["patch"].as_str().unwrap().to_owned();
+    let diff = |extra: &str| json(&server, &format!("/api/filediff?{q}&{extra}"))["patch"].as_str().unwrap().to_owned();
 
     // When.
     let commit = diff(&format!("kind=commit&h={second}&path=long.txt"));
@@ -262,12 +262,12 @@ fn user_settings_do_not_hide_lines_or_the_first_commit() {
     fs::write(repo.join("a.txt"), "one\n\nTHREE\n").unwrap();
     git(&repo, &["config", "log.showRoot", "false"]);
     git(&repo, &["config", "diff.suppressBlankEmpty", "true"]);
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
     let q = repo_query(&repo);
 
     // When.
-    let first = json(port, &format!("/api/commit?{q}&h={root}"));
-    let unstaged = json(port, &format!("/api/filediff?{q}&kind=unstaged&path=a.txt"));
+    let first = json(&server, &format!("/api/commit?{q}&h={root}"));
+    let unstaged = json(&server, &format!("/api/filediff?{q}&kind=unstaged&path=a.txt"));
 
     // Then.
     assert_eq!(paths(&first["files"]), ["a.txt"]);
@@ -282,10 +282,10 @@ fn file_diff_of_a_first_commit_works_with_sha256_ids() {
     fs::create_dir_all(&repo).unwrap();
     git(&repo, &["init", "-q", "--object-format=sha256"]);
     let root = commit(&repo, "a.txt", "first");
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
 
     // When.
-    let diff = json(port, &format!("/api/filediff?{}&kind=commit&h={root}&path=a.txt", repo_query(&repo)));
+    let diff = json(&server, &format!("/api/filediff?{}&kind=commit&h={root}&path=a.txt", repo_query(&repo)));
 
     // Then.
     assert_eq!(root.len(), 64);
@@ -300,9 +300,9 @@ fn file_diff_refuses_unknown_sources_and_files() {
     init(&repo);
     let head = commit(&repo, "tracked.txt", "A");
     init(&repo.join("nested"));
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
     let q = repo_query(&repo);
-    let status = |extra: &str| get(port, &format!("/api/filediff?{q}&{extra}")).0;
+    let status = |extra: &str| get(&server, &format!("/api/filediff?{q}&{extra}")).0;
 
     // When.
     let refused = [
@@ -313,7 +313,7 @@ fn file_diff_refuses_unknown_sources_and_files() {
         status(&format!("kind=untracked&path={}", encode("../outside.txt"))),
         status(&format!("kind=untracked&path={}", encode("nested/"))),
     ];
-    let (option_like, body) = get(port, &format!("/api/filediff?{q}&kind=commit&h={head}&path={}", encode("--output=x")));
+    let (option_like, body) = get(&server, &format!("/api/filediff?{q}&kind=commit&h={head}&path={}", encode("--output=x")));
 
     // Then.
     assert_eq!(refused, [400; 6]);

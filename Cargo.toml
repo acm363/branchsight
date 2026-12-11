@@ -12,20 +12,15 @@ authors = ["Acm_363"]
 
 [package]
 name = "branchsight"
-description = "Compact git commit graph with a branch picker, served to your browser or shown in a desktop app"
+description = "Compact git commit graph with a branch picker, in a desktop app"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
 
-[[bin]]
-name = "branchsight-cli"
-path = "src/main.rs"
-
 [dependencies]
 serde_json = "1"
-tiny_http = "0.12"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

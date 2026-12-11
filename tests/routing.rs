@@ -4,7 +4,6 @@ use std::collections::BTreeSet;
 use std::fs;
 
 use branchsight::git::Repo;
-use branchsight::http::PAGE_HEADER;
 use common::*;
 
 #[test]
@@ -16,10 +15,10 @@ fn projects_lists_repositories_under_the_roots_and_skips_vendored_ones() {
     init(&sb.path("web/node_modules/dep"));
     init(&sb.path("alpha/nested-inside-a-repo"));
     fs::create_dir_all(sb.path("not-a-repo")).unwrap();
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
 
     // When.
-    let projects = json(port, "/api/projects");
+    let projects = json(&server, "/api/projects");
 
     // Then.
     let mut names: Vec<&str> = projects.as_array().unwrap().iter().map(|p| p["name"].as_str().unwrap()).collect();
@@ -33,12 +32,12 @@ fn projects_include_repositories_under_extra_request_roots() {
     let sb = Sandbox::new();
     init(&sb.path("home/in-home"));
     init(&sb.path("elsewhere/outside"));
-    let port = start(vec![sb.path("home")], None);
+    let server = start(vec![sb.path("home")], None);
     let root = |rel: &str| branchsight::url::encode(&sb.path(rel).to_string_lossy());
 
     // When.
     let path = format!("/api/projects?root={}&root={}&root={}", root("elsewhere"), root("does/not/exist"), root("home"));
-    let projects = json(port, &path);
+    let projects = json(&server, &path);
 
     // Then.
     let mut names: Vec<&str> = projects.as_array().unwrap().iter().map(|p| p["name"].as_str().unwrap()).collect();
@@ -53,9 +52,9 @@ fn projects_scan_depth_defaults_to_three_and_clamps_at_ten() {
     init(&sb.path("shallow"));
     init(&sb.path("d1/d2/d3/d4/deep"));
     init(&sb.path("n01/n02/n03/n04/n05/n06/n07/n08/n09/n10/n11/toodeep"));
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
     let names = |path: &str| {
-        let mut n: Vec<String> = json(port, path).as_array().unwrap().iter().map(|p| p["name"].as_str().unwrap().to_owned()).collect();
+        let mut n: Vec<String> = json(&server, path).as_array().unwrap().iter().map(|p| p["name"].as_str().unwrap().to_owned()).collect();
         n.sort();
         n
     };
@@ -75,10 +74,10 @@ fn projects_are_found_through_symlinked_folders() {
     fs::create_dir_all(sb.path("home")).unwrap();
     std::os::unix::fs::symlink(sb.path("elsewhere"), sb.path("home/code")).unwrap();
     std::os::unix::fs::symlink(sb.path("elsewhere"), sb.path("home/same-again")).unwrap();
-    let port = start(vec![sb.path("home")], None);
+    let server = start(vec![sb.path("home")], None);
 
     // When.
-    let projects = json(port, "/api/projects");
+    let projects = json(&server, "/api/projects");
 
     // Then.
     assert_eq!(projects.as_array().unwrap().len(), 1, "{projects}");
@@ -93,10 +92,10 @@ fn a_repository_in_a_folder_ending_with_a_space_opens() {
     let repo = sb.path("spaced ");
     init(&repo);
     commit(&repo, "a", "A");
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
 
     // When.
-    let info = json(port, &format!("/api/repo?{}", repo_query(&repo)));
+    let info = json(&server, &format!("/api/repo?{}", repo_query(&repo)));
 
     // Then.
     assert_eq!(info["name"], "spaced ");
@@ -114,10 +113,10 @@ fn repository_resolution_reports_what_is_missing() {
     let with_default = start(vec![sb.0.clone()], Some(repo.clone()));
 
     // When.
-    let none = get(without_default, "/api/repo");
-    let plain = get(without_default, &format!("/api/repo?{}", repo_query(&sb.path("plain"))));
-    let missing = get(without_default, &format!("/api/repo?{}", repo_query(&sb.path("does-not-exist"))));
-    let info = json(with_default, "/api/repo");
+    let none = get(&without_default, "/api/repo");
+    let plain = get(&without_default, &format!("/api/repo?{}", repo_query(&sb.path("plain"))));
+    let missing = get(&without_default, &format!("/api/repo?{}", repo_query(&sb.path("does-not-exist"))));
+    let info = json(&with_default, "/api/repo");
 
     // Then.
     assert_eq!(none, (400, "no repository selected".into()));
@@ -139,11 +138,11 @@ fn a_repository_outside_the_roots_is_refused() {
     commit(&inside, "a", "A");
     init(&outside);
     commit(&outside, "a", "A");
-    let port = start(vec![sb.path("home")], None);
+    let server = start(vec![sb.path("home")], None);
 
     // When.
-    let allowed = json(port, &format!("/api/repo?{}", repo_query(&inside)));
-    let refused = get(port, &format!("/api/repo?{}", repo_query(&outside)));
+    let allowed = json(&server, &format!("/api/repo?{}", repo_query(&inside)));
+    let refused = get(&server, &format!("/api/repo?{}", repo_query(&outside)));
 
     // Then.
     assert_eq!(allowed["name"], "inside");
@@ -152,29 +151,11 @@ fn a_repository_outside_the_roots_is_refused() {
 }
 
 #[test]
-fn only_loopback_host_names_are_served() {
-    // Given.
-    let sb = Sandbox::new();
-    let port = start(vec![sb.0.clone()], None);
-
-    // When.
-    let foreign: Vec<u16> = ["evil.example", "localhost.evil.example", "192.168.1.10"]
-        .iter()
-        .map(|host| request(port, "GET", "/api/projects", &[("Host", host), (PAGE_HEADER, "1")]).status)
-        .collect();
-    let named = request(port, "GET", "/api/projects", &[("Host", "my-project.localhost:7420"), (PAGE_HEADER, "1")]).status;
-
-    // Then.
-    assert_eq!(foreign, [403; 3]);
-    assert_eq!(named, 200);
-}
-
-#[test]
 fn the_page_and_every_module_it_imports_are_served() {
     // Given.
     let sb = Sandbox::new();
-    let port = start(vec![sb.0.clone()], None);
-    let index = request(port, "GET", "/", &[]);
+    let server = start(vec![sb.0.clone()], None);
+    let index = reply(&server, "/");
 
     // When.
     let mut pending: Vec<String> = ["src=\"/", "href=\"/"]
@@ -186,13 +167,13 @@ fn the_page_and_every_module_it_imports_are_served() {
         if !served.insert(asset.clone()) {
             continue;
         }
-        let reply = request(port, "GET", &asset, &[]);
-        assert_eq!(reply.status, 200, "{asset}");
-        assert!(!reply.body.is_empty() && !reply.content_type.is_empty(), "{asset}");
+        let res = reply(&server, &asset);
+        assert_eq!(res.status, 200, "{asset}");
+        assert!(!res.body.is_empty() && !res.content_type.is_empty(), "{asset}");
         if asset.ends_with(".js") {
             let folder = asset.rsplit_once('/').map_or("", |(dir, _)| dir).to_owned();
             for pattern in ["from '", "import '"] {
-                pending.extend(reply.body.match_indices(pattern).map(|(i, m)| resolve(&folder, reply.body[i + m.len()..].split('\'').next().unwrap())));
+                pending.extend(res.body.match_indices(pattern).map(|(i, m)| resolve(&folder, res.body[i + m.len()..].split('\'').next().unwrap())));
             }
         }
     }

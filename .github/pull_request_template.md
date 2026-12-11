@@ -4,6 +4,6 @@
 
 ## How it was checked
 
-- [ ] A visual change comes with updated screenshots (`docs/how-to/update-the-screenshots.md`)
+- [ ] A visual change comes with updated screenshots
 - [ ] The documentation in `docs/` matches the new behaviour
 - [ ] Every commit is signed off (`git commit -s`)

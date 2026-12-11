@@ -35,13 +35,10 @@ jobs:
             echo "attempt $n failed; retry in $((n*20))s" >&2
             sleep $((n*20))
           done
-      - run: cargo build --release --bin branchsight-cli
       - shell: bash
         run: |
           mkdir dist
           cp target/release/bundle/*/*.{AppImage,deb,rpm,dmg,msi,exe} dist/ 2>/dev/null || true
-          ext=; [[ "$RUNNER_OS" == Windows ]] && ext=.exe
-          cp "target/release/branchsight-cli$ext" "dist/branchsight-cli-$(echo "$RUNNER_OS" | tr A-Z a-z)-$(uname -m)$ext"
           ls -l dist
       - uses: actions/upload-artifact@v7
         with:

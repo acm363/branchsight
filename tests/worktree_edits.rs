@@ -19,8 +19,8 @@ fn untracked(wt: &Value) -> Vec<String> {
     wt["untracked"].as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_owned()).collect()
 }
 
-fn worktree(port: u16, repo: &Path) -> Value {
-    json(port, &format!("/api/worktree?{}", repo_query(repo)))
+fn worktree(server: &Server, repo: &Path) -> Value {
+    json(server, &format!("/api/worktree?{}", repo_query(repo)))
 }
 
 #[test]
@@ -31,14 +31,14 @@ fn staging_moves_a_file_between_not_staged_and_staged() {
     init(&repo);
     commit(&repo, "a.txt", "one");
     fs::write(repo.join("a.txt"), "changed\n").unwrap();
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
     let q = repo_query(&repo);
 
     // When.
-    let (staged_ok, body) = post(port, &format!("/api/stage?{q}&path=a.txt"));
-    let after_stage = worktree(port, &repo);
-    let (unstaged_ok, _) = post(port, &format!("/api/unstage?{q}&path=a.txt"));
-    let after_unstage = worktree(port, &repo);
+    let (staged_ok, body) = post(&server, &format!("/api/stage?{q}&path=a.txt"));
+    let after_stage = worktree(&server, &repo);
+    let (unstaged_ok, _) = post(&server, &format!("/api/unstage?{q}&path=a.txt"));
+    let after_unstage = worktree(&server, &repo);
 
     // Then.
     assert_eq!(staged_ok, 200, "{body}");
@@ -58,11 +58,11 @@ fn stage_all_stages_every_change_including_untracked() {
     commit(&repo, "a.txt", "one");
     fs::write(repo.join("a.txt"), "changed\n").unwrap();
     fs::write(repo.join("b.txt"), "new\n").unwrap();
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
 
     // When.
-    let (status, body) = post(port, &format!("/api/stage?{}&all=1", repo_query(&repo)));
-    let wt = worktree(port, &repo);
+    let (status, body) = post(&server, &format!("/api/stage?{}&all=1", repo_query(&repo)));
+    let wt = worktree(&server, &repo);
 
     // Then.
     assert_eq!(status, 200, "{body}");
@@ -80,18 +80,18 @@ fn commit_records_the_staged_files_and_leaves_the_rest() {
     commit(&repo, "a.txt", "one");
     fs::write(repo.join("a.txt"), "reworked\n").unwrap();
     fs::write(repo.join("b.txt"), "new\n").unwrap();
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
     let q = repo_query(&repo);
 
     // When.
-    post(port, &format!("/api/stage?{q}&path=a.txt"));
-    let (status, body) = post(port, &format!("/api/commit-staged?{q}&message={}", encode("second")));
+    post(&server, &format!("/api/stage?{q}&path=a.txt"));
+    let (status, body) = post(&server, &format!("/api/commit-staged?{q}&message={}", encode("second")));
 
     // Then.
     assert_eq!(status, 200, "{body}");
     assert_eq!(git(&repo, &["log", "--format=%s"]), "second\none");
     assert_eq!(git(&repo, &["show", "HEAD:a.txt"]), "reworked");
-    assert_eq!(untracked(&worktree(port, &repo)), ["b.txt"]);
+    assert_eq!(untracked(&worktree(&server, &repo)), ["b.txt"]);
 }
 
 #[test]
@@ -101,14 +101,14 @@ fn commit_refuses_an_empty_message_or_an_empty_index() {
     let repo = sb.path("repo");
     init(&repo);
     commit(&repo, "a.txt", "one");
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
     let q = repo_query(&repo);
 
     // When.
-    let (nothing, nothing_body) = post(port, &format!("/api/commit-staged?{q}&message={}", encode("empty")));
+    let (nothing, nothing_body) = post(&server, &format!("/api/commit-staged?{q}&message={}", encode("empty")));
     fs::write(repo.join("a.txt"), "two\n").unwrap();
-    post(port, &format!("/api/stage?{q}&path=a.txt"));
-    let (blank, blank_body) = post(port, &format!("/api/commit-staged?{q}&message="));
+    post(&server, &format!("/api/stage?{q}&path=a.txt"));
+    let (blank, blank_body) = post(&server, &format!("/api/commit-staged?{q}&message="));
 
     // Then.
     assert_eq!(nothing, 400);
@@ -124,12 +124,12 @@ fn the_first_commit_works_before_any_history_exists() {
     let repo = sb.path("repo");
     init(&repo);
     fs::write(repo.join("a.txt"), "one\n").unwrap();
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
     let q = repo_query(&repo);
 
     // When.
-    post(port, &format!("/api/stage?{q}&all=1"));
-    let (status, body) = post(port, &format!("/api/commit-staged?{q}&message={}", encode("first")));
+    post(&server, &format!("/api/stage?{q}&all=1"));
+    let (status, body) = post(&server, &format!("/api/commit-staged?{q}&message={}", encode("first")));
 
     // Then.
     assert_eq!(status, 200, "{body}");
@@ -144,12 +144,12 @@ fn amend_folds_staged_changes_into_the_last_commit_and_rewords_it() {
     init(&repo);
     commit(&repo, "a.txt", "one");
     fs::write(repo.join("a.txt"), "amended\n").unwrap();
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
     let q = repo_query(&repo);
 
     // When.
-    post(port, &format!("/api/stage?{q}&path=a.txt"));
-    let (status, body) = post(port, &format!("/api/commit-staged?{q}&amend=1&message={}", encode("reworded")));
+    post(&server, &format!("/api/stage?{q}&path=a.txt"));
+    let (status, body) = post(&server, &format!("/api/commit-staged?{q}&amend=1&message={}", encode("reworded")));
 
     // Then.
     assert_eq!(status, 200, "{body}");
@@ -164,12 +164,12 @@ fn amend_is_refused_before_any_history_exists() {
     let repo = sb.path("repo");
     init(&repo);
     fs::write(repo.join("a.txt"), "one\n").unwrap();
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
     let q = repo_query(&repo);
 
     // When.
-    post(port, &format!("/api/stage?{q}&all=1"));
-    let (status, body) = post(port, &format!("/api/commit-staged?{q}&amend=1&message={}", encode("nope")));
+    post(&server, &format!("/api/stage?{q}&all=1"));
+    let (status, body) = post(&server, &format!("/api/commit-staged?{q}&amend=1&message={}", encode("nope")));
 
     // Then.
     assert_eq!(status, 400);
@@ -185,10 +185,10 @@ fn discard_restores_a_tracked_file_and_removes_an_untracked_one() {
     commit(&repo, "a.txt", "one");
     fs::write(repo.join("a.txt"), "bad\n").unwrap();
     fs::write(repo.join("b.txt"), "junk\n").unwrap();
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
 
     // When.
-    let (status, body) = post(port, &format!("/api/discard?{}&path=a.txt&path=b.txt", repo_query(&repo)));
+    let (status, body) = post(&server, &format!("/api/discard?{}&path=a.txt&path=b.txt", repo_query(&repo)));
 
     // Then.
     assert_eq!(status, 200, "{body}");
@@ -203,14 +203,14 @@ fn tags_are_created_lightweight_or_annotated_and_deleted() {
     let repo = sb.path("repo");
     init(&repo);
     let head = commit(&repo, "a.txt", "one");
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
     let q = repo_query(&repo);
 
     // When.
-    let (light, light_body) = post(port, &format!("/api/tag?{q}&name=v1&h={head}"));
-    let (annotated, _) = post(port, &format!("/api/tag?{q}&name=v2&h={head}&message={}", encode("release one")));
-    let (dup, dup_body) = post(port, &format!("/api/tag?{q}&name=v1&h={head}"));
-    let (deleted, _) = post(port, &format!("/api/delete-tag?{q}&name=v1"));
+    let (light, light_body) = post(&server, &format!("/api/tag?{q}&name=v1&h={head}"));
+    let (annotated, _) = post(&server, &format!("/api/tag?{q}&name=v2&h={head}&message={}", encode("release one")));
+    let (dup, dup_body) = post(&server, &format!("/api/tag?{q}&name=v1&h={head}"));
+    let (deleted, _) = post(&server, &format!("/api/delete-tag?{q}&name=v1"));
 
     // Then.
     assert_eq!(light, 200, "{light_body}");
@@ -229,13 +229,13 @@ fn tag_and_branch_names_reject_option_injection_and_bad_names() {
     let repo = sb.path("repo");
     init(&repo);
     let head = commit(&repo, "a.txt", "one");
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
     let q = repo_query(&repo);
 
     // When.
     let names = ["-d", "--contains", "a b", "a..b"];
-    let tags: Vec<u16> = names.iter().map(|n| post(port, &format!("/api/tag?{q}&name={}&h={head}", encode(n))).0).collect();
-    let branches: Vec<u16> = names.iter().map(|n| post(port, &format!("/api/branch?{q}&name={}&h={head}", encode(n))).0).collect();
+    let tags: Vec<u16> = names.iter().map(|n| post(&server, &format!("/api/tag?{q}&name={}&h={head}", encode(n))).0).collect();
+    let branches: Vec<u16> = names.iter().map(|n| post(&server, &format!("/api/branch?{q}&name={}&h={head}", encode(n))).0).collect();
 
     // Then.
     assert!(tags.iter().all(|&s| s == 400), "{tags:?}");
@@ -253,13 +253,13 @@ fn a_tag_is_pushed_to_and_deleted_from_a_remote() {
     let work = clone(&sb, &origin, "work");
     let head = git(&work, &["rev-parse", "HEAD"]);
     git(&work, &["tag", "v1", &head]);
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
     let q = repo_query(&work);
 
     // When.
-    let (pushed, push_body) = post(port, &format!("/api/push-tag?{q}&name=v1&remote=origin"));
+    let (pushed, push_body) = post(&server, &format!("/api/push-tag?{q}&name=v1&remote=origin"));
     let on_remote = git_succeeds(&origin, &["rev-parse", "--verify", "-q", "refs/tags/v1"]);
-    let (removed, _) = post(port, &format!("/api/push-tag?{q}&name=v1&remote=origin&delete=1"));
+    let (removed, _) = post(&server, &format!("/api/push-tag?{q}&name=v1&remote=origin&delete=1"));
 
     // Then.
     assert_eq!(pushed, 200, "{push_body}");
@@ -276,12 +276,12 @@ fn create_branch_makes_a_branch_at_a_commit_without_switching() {
     init(&repo);
     let first = commit(&repo, "a.txt", "one");
     commit(&repo, "b.txt", "two");
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
     let q = repo_query(&repo);
 
     // When.
-    let (status, body) = post(port, &format!("/api/branch?{q}&name=feature&h={first}"));
-    let (dup, _) = post(port, &format!("/api/branch?{q}&name=feature&h={first}"));
+    let (status, body) = post(&server, &format!("/api/branch?{q}&name=feature&h={first}"));
+    let (dup, _) = post(&server, &format!("/api/branch?{q}&name=feature&h={first}"));
 
     // Then.
     assert_eq!(status, 200, "{body}");
@@ -297,11 +297,11 @@ fn worktree_edits_require_post() {
     let repo = sb.path("repo");
     init(&repo);
     commit(&repo, "a.txt", "one");
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
     let q = repo_query(&repo);
 
     // Then.
     for endpoint in ["stage", "unstage", "discard", "commit-staged", "tag", "delete-tag", "push-tag", "branch"] {
-        assert_eq!(get(port, &format!("/api/{endpoint}?{q}")).0, 400, "{endpoint}");
+        assert_eq!(get(&server, &format!("/api/{endpoint}?{q}")).0, 400, "{endpoint}");
     }
 }

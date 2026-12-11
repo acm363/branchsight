@@ -28,7 +28,7 @@ a window of its own, is the one exception. The end-to-end tests send option-like
 
 ## Time limits and prompts
 
-These apply to the desktop app and to `branchsight-cli serve` alike.
+These apply to every git command BranchSight runs.
 
 - git never prompts on a terminal or through an askpass program, and ssh runs in batch mode with a 15 s connect
   timeout unless you configured your own ssh command.
@@ -40,15 +40,11 @@ These apply to the desktop app and to `branchsight-cli serve` alike.
 - On Linux and macOS a stopped git first gets three seconds to remove its lock files. On Windows it is stopped at
   once: if a later command reports `index.lock: File exists`, delete that file once no git is running.
 
-## Only your own machine can talk to it
+## No network port, no other caller
 
-The desktop app has no network port at all. `branchsight-cli serve` listens on `127.0.0.1` and `[::1]` only and answers
-only requests whose `Host` is a loopback name, so a web page you visit cannot reach it by pointing a domain name at
-your machine (DNS rebinding). Every API call needs an `X-BranchSight` header, and actions also need `POST`. A page on
-another site cannot add that header without the browser asking the server first, and BranchSight never says yes,
-so a link, an image or a hidden form can neither change anything nor make git run in a folder it names: a
-downloaded repository's own configuration could otherwise run commands. The page also ships a Content Security
-Policy that only allows its own scripts.
+The desktop app opens no network port. The page reaches the Rust core only through Tauri's IPC channel, so no other
+program and no web page can make git run or read your repositories. The page also ships a Content Security Policy
+that allows only its own scripts.
 
 Besides the fetches and pushes you ask git for, the page makes one request of its own: at most once a day it reads
 the latest release's version from `api.github.com`, sending nothing about your repositories. Turn it off with

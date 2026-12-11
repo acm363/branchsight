@@ -2,7 +2,6 @@ mod common;
 
 use std::path::PathBuf;
 
-use branchsight::http::PAGE_HEADER;
 use branchsight::url::encode;
 use common::*;
 
@@ -18,61 +17,18 @@ fn cloned_with_feature(sb: &Sandbox) -> (PathBuf, PathBuf) {
 }
 
 #[test]
-fn requests_from_other_sites_are_refused_before_git_runs() {
-    // Given.
-    let sb = Sandbox::new();
-    let repo = sb.path("repo");
-    init(&repo);
-    commit(&repo, "a", "A");
-    let port = start(vec![sb.0.clone()], None);
-    let path = format!("/api/state?{}", repo_query(&repo));
-
-    // When.
-    let without_header = request(port, "GET", &path, &[]).status;
-    let cross_site = request(port, "GET", &path, &[(PAGE_HEADER, "1"), ("Sec-Fetch-Site", "cross-site")]).status;
-    let page = request(port, "GET", "/", &[]).status;
-    let ping = request(port, "GET", "/api/ping", &[]).status;
-
-    // Then.
-    assert_eq!((without_header, cross_site), (403, 403));
-    assert_eq!((page, ping), (200, 200), "the page itself and the liveness check need no header");
-}
-
-#[test]
-fn actions_from_other_sites_are_refused() {
-    // Given.
-    let sb = Sandbox::new();
-    let (_, copy) = cloned_with_feature(&sb);
-    git(&copy, &["branch", "local-only"]);
-    let port = start(vec![sb.0.clone()], None);
-    let path = format!("/api/checkout?{}&ref=local-only", repo_query(&copy));
-
-    // When.
-    let without_header = request(port, "POST", &path, &[]).status;
-    let cross_site = request(port, "POST", &path, &[(PAGE_HEADER, "1"), ("Sec-Fetch-Site", "cross-site")]).status;
-    let after_refusals = git(&copy, &["branch", "--show-current"]);
-    let own_page = request(port, "POST", &path, &[(PAGE_HEADER, "1"), ("Sec-Fetch-Site", "same-origin")]).status;
-
-    // Then.
-    assert_eq!((without_header, cross_site), (403, 403));
-    assert_eq!(after_refusals, "main");
-    assert_eq!(own_page, 200);
-    assert_eq!(git(&copy, &["branch", "--show-current"]), "local-only");
-}
-
-#[test]
 fn checkout_switches_to_a_local_branch_and_tracks_a_remote_one() {
     // Given.
     let sb = Sandbox::new();
     let (_, copy) = cloned_with_feature(&sb);
     git(&copy, &["branch", "local-only"]);
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
     let q = repo_query(&copy);
 
     // When.
-    let (local, local_body) = post(port, &format!("/api/checkout?{q}&ref=local-only"));
+    let (local, local_body) = post(&server, &format!("/api/checkout?{q}&ref=local-only"));
     let on_local = git(&copy, &["branch", "--show-current"]);
-    let (remote, remote_body) = post(port, &format!("/api/checkout?{q}&ref={}", encode("origin/feature")));
+    let (remote, remote_body) = post(&server, &format!("/api/checkout?{q}&ref={}", encode("origin/feature")));
 
     // Then.
     assert_eq!(local, 200, "{local_body}");
@@ -102,10 +58,10 @@ fn checkout_of_a_remote_branch_only_switches_to_its_local_copy() {
     let sb = Sandbox::new();
     let (copy, newer) = behind_and_ahead(&sb, false);
     let before = git(&copy, &["rev-parse", "feature"]);
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
 
     // When.
-    let (status, body) = post(port, &format!("/api/checkout?{}&ref={}", repo_query(&copy), encode("origin/feature")));
+    let (status, body) = post(&server, &format!("/api/checkout?{}&ref={}", repo_query(&copy), encode("origin/feature")));
 
     // Then.
     assert_eq!(status, 200, "{body}");
@@ -120,10 +76,10 @@ fn pull_brings_a_branch_that_is_only_behind_up_without_switching() {
     // Given.
     let sb = Sandbox::new();
     let (copy, newer) = behind_and_ahead(&sb, false);
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
 
     // When.
-    let (status, body) = post(port, &format!("/api/pull?{}&branch=feature&from={}&mode=merge", repo_query(&copy), encode("origin/feature")));
+    let (status, body) = post(&server, &format!("/api/pull?{}&branch=feature&from={}&mode=merge", repo_query(&copy), encode("origin/feature")));
 
     // Then.
     assert_eq!(status, 200, "{body}");
@@ -136,8 +92,8 @@ fn pull_of_a_diverged_branch_merges_or_rebases_it() {
     // Given.
     let sb = Sandbox::new();
     let (copy, newer) = behind_and_ahead(&sb, true);
-    let port = start(vec![sb.0.clone()], None);
-    let pull = |mode: &str| post(port, &format!("/api/pull?{}&branch=feature&from={}&mode={mode}", repo_query(&copy), encode("origin/feature")));
+    let server = start(vec![sb.0.clone()], None);
+    let pull = |mode: &str| post(&server, &format!("/api/pull?{}&branch=feature&from={}&mode={mode}", repo_query(&copy), encode("origin/feature")));
 
     // When.
     let (forward, forward_body) = pull("fast-forward");
@@ -157,10 +113,10 @@ fn refs_say_how_far_a_branch_is_ahead_of_and_behind_what_it_tracks() {
     // Given.
     let sb = Sandbox::new();
     let (copy, _) = behind_and_ahead(&sb, true);
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
 
     // When.
-    let refs = json(port, &format!("/api/refs?{}", repo_query(&copy)));
+    let refs = json(&server, &format!("/api/refs?{}", repo_query(&copy)));
 
     // Then.
     let feature = refs.as_array().unwrap().iter().find(|r| r["name"] == "feature").unwrap();
@@ -174,9 +130,9 @@ fn reset_to_remote_makes_a_branch_match_it_where_it_is_or_when_checked_out() {
     // Given.
     let sb = Sandbox::new();
     let (copy, newer) = behind_and_ahead(&sb, true);
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
     let q = repo_query(&copy);
-    let reset = || post(port, &format!("/api/reset-to-remote?{q}&branch=feature&from={}", encode("origin/feature")));
+    let reset = || post(&server, &format!("/api/reset-to-remote?{q}&branch=feature&from={}", encode("origin/feature")));
 
     // When.
     let (elsewhere, body) = reset();
@@ -185,7 +141,7 @@ fn reset_to_remote_makes_a_branch_match_it_where_it_is_or_when_checked_out() {
     commit(&copy, "again.txt", "local again");
     std::fs::write(copy.join("draft.txt"), "uncommitted\n").unwrap();
     let (here, _) = reset();
-    let refused = post(port, &format!("/api/reset-to-remote?{q}&branch=feature&from=main")).0;
+    let refused = post(&server, &format!("/api/reset-to-remote?{q}&branch=feature&from=main")).0;
 
     // Then.
     assert_eq!(elsewhere, 200, "{body}");
@@ -203,15 +159,15 @@ fn pull_into_the_current_branch_merges_and_refuses_unknown_names() {
     let sb = Sandbox::new();
     let (copy, newer) = behind_and_ahead(&sb, true);
     git(&copy, &["switch", "-q", "feature"]);
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
     let q = repo_query(&copy);
 
     // When.
-    let (merged, body) = post(port, &format!("/api/pull?{q}&branch=feature&from={}&mode=merge", encode("origin/feature")));
+    let (merged, body) = post(&server, &format!("/api/pull?{q}&branch=feature&from={}&mode=merge", encode("origin/feature")));
     let refused = [
-        post(port, &format!("/api/pull?{q}&branch=nope&from={}&mode=merge", encode("origin/feature"))).0,
-        post(port, &format!("/api/pull?{q}&branch=feature&from=main&mode=merge")).0,
-        post(port, &format!("/api/pull?{q}&branch=feature&from={}&mode=sideways", encode("origin/feature"))).0,
+        post(&server, &format!("/api/pull?{q}&branch=nope&from={}&mode=merge", encode("origin/feature"))).0,
+        post(&server, &format!("/api/pull?{q}&branch=feature&from=main&mode=merge")).0,
+        post(&server, &format!("/api/pull?{q}&branch=feature&from={}&mode=sideways", encode("origin/feature"))).0,
     ];
 
     // Then.
@@ -227,10 +183,10 @@ fn checkout_accepts_a_branch_with_a_component_starting_with_a_dash() {
     let sb = Sandbox::new();
     let (_, copy) = cloned_with_feature(&sb);
     git(&copy, &["branch", "feature/-wip"]);
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
 
     // When.
-    let (status, body) = post(port, &format!("/api/checkout?{}&ref={}", repo_query(&copy), encode("feature/-wip")));
+    let (status, body) = post(&server, &format!("/api/checkout?{}&ref={}", repo_query(&copy), encode("feature/-wip")));
 
     // Then.
     assert_eq!(status, 200, "{body}");
@@ -246,15 +202,15 @@ fn checkout_detaches_head_on_a_tag_or_a_commit() {
     let first = commit(&repo, "a", "A");
     git(&repo, &["tag", "-a", "v1.0.0", "-m", "release"]);
     let second = commit(&repo, "b", "B");
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
     let q = repo_query(&repo);
 
     // When.
-    let (tag, tag_body) = post(port, &format!("/api/checkout?{q}&ref=v1.0.0"));
+    let (tag, tag_body) = post(&server, &format!("/api/checkout?{q}&ref=v1.0.0"));
     let at_tag = git(&repo, &["rev-parse", "HEAD"]);
     let branch_at_tag = git(&repo, &["branch", "--show-current"]);
-    let (short, short_body) = post(port, &format!("/api/checkout?{q}&ref={}", &second[..12]));
-    let (unknown, _) = post(port, &format!("/api/checkout?{q}&ref=deadbeefdeadbeef"));
+    let (short, short_body) = post(&server, &format!("/api/checkout?{q}&ref={}", &second[..12]));
+    let (unknown, _) = post(&server, &format!("/api/checkout?{q}&ref=deadbeefdeadbeef"));
 
     // Then.
     assert_eq!(tag, 200, "{tag_body}");
@@ -269,15 +225,15 @@ fn checkout_refuses_unknown_and_option_like_names_and_requires_post() {
     // Given.
     let sb = Sandbox::new();
     let (_, copy) = cloned_with_feature(&sb);
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
     let q = repo_query(&copy);
 
     // When.
     let refused: Vec<u16> = ["nope", "--orphan=x", "-", "origin/-f", "../main"]
         .iter()
-        .map(|name| post(port, &format!("/api/checkout?{q}&ref={}", encode(name))).0)
+        .map(|name| post(&server, &format!("/api/checkout?{q}&ref={}", encode(name))).0)
         .collect();
-    let (as_get, _) = get(port, &format!("/api/checkout?{q}&ref=main"));
+    let (as_get, _) = get(&server, &format!("/api/checkout?{q}&ref=main"));
 
     // Then.
     assert_eq!(refused, [400; 5]);
@@ -290,13 +246,13 @@ fn delete_remote_branch_removes_it_on_the_remote_only() {
     // Given.
     let sb = Sandbox::new();
     let (origin, copy) = cloned_with_feature(&sb);
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
     let q = repo_query(&copy);
 
     // When.
-    let (as_get, _) = get(port, &format!("/api/delete-remote?{q}&ref={}", encode("origin/feature")));
-    let (deleted, body) = post(port, &format!("/api/delete-remote?{q}&ref={}", encode("origin/feature")));
-    let (local_name, _) = post(port, &format!("/api/delete-remote?{q}&ref=main"));
+    let (as_get, _) = get(&server, &format!("/api/delete-remote?{q}&ref={}", encode("origin/feature")));
+    let (deleted, body) = post(&server, &format!("/api/delete-remote?{q}&ref={}", encode("origin/feature")));
+    let (local_name, _) = post(&server, &format!("/api/delete-remote?{q}&ref=main"));
 
     // Then.
     assert_eq!(as_get, 400);
@@ -315,12 +271,12 @@ fn fetch_brings_new_remote_commits_and_requires_post() {
     commit(&origin, "a", "A");
     let copy = clone(&sb, &origin, "clone");
     let newer = commit(&origin, "b", "B upstream");
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
     let q = repo_query(&copy);
 
     // When.
-    let (as_get, _) = get(port, &format!("/api/fetch?{q}"));
-    let (fetched, body) = post(port, &format!("/api/fetch?{q}"));
+    let (as_get, _) = get(&server, &format!("/api/fetch?{q}"));
+    let (fetched, body) = post(&server, &format!("/api/fetch?{q}"));
 
     // Then.
     assert_eq!(as_get, 400);
@@ -335,12 +291,12 @@ fn push_sends_a_new_branch_and_sets_its_upstream() {
     let (origin, copy) = cloned_with_feature(&sb);
     git(&copy, &["checkout", "-q", "-b", "fresh"]);
     let tip = commit(&copy, "fresh.txt", "fresh work");
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
     let q = repo_query(&copy);
 
     // When.
-    let (as_get, _) = get(port, &format!("/api/push?{q}&ref=fresh&remote=origin&mode=normal"));
-    let (pushed, body) = post(port, &format!("/api/push?{q}&ref=fresh&remote=origin&mode=normal"));
+    let (as_get, _) = get(&server, &format!("/api/push?{q}&ref=fresh&remote=origin&mode=normal"));
+    let (pushed, body) = post(&server, &format!("/api/push?{q}&ref=fresh&remote=origin&mode=normal"));
 
     // Then.
     assert_eq!(as_get, 400);
@@ -356,10 +312,10 @@ fn push_of_a_branch_started_from_another_remote_branch_tracks_its_own_name() {
     let (origin, copy) = cloned_with_feature(&sb);
     git(&copy, &["switch", "-q", "-c", "fix", "origin/main"]);
     let tip = commit(&copy, "fix.txt", "the fix");
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
 
     // When.
-    let (pushed, body) = post(port, &format!("/api/push?{}&ref=fix&remote=origin&mode=normal", repo_query(&copy)));
+    let (pushed, body) = post(&server, &format!("/api/push?{}&ref=fix&remote=origin&mode=normal", repo_query(&copy)));
 
     // Then.
     assert_eq!(pushed, 200, "{body}");
@@ -377,8 +333,8 @@ fn push_overwrites_a_rewritten_branch_only_when_asked() {
     git(&copy, &["checkout", "-q", "-b", "feature", "origin/feature"]);
     git(&copy, &["commit", "-q", "--amend", "-m", "F rewritten"]);
     let rewritten = git(&copy, &["rev-parse", "HEAD"]);
-    let port = start(vec![sb.0.clone()], None);
-    let push = |mode: &str| post(port, &format!("/api/push?{}&ref=feature&remote=origin&mode={mode}", repo_query(&copy)));
+    let server = start(vec![sb.0.clone()], None);
+    let push = |mode: &str| post(&server, &format!("/api/push?{}&ref=feature&remote=origin&mode={mode}", repo_query(&copy)));
 
     // When.
     let (normal, normal_body) = push("normal");
@@ -398,9 +354,9 @@ fn push_refuses_unknown_branches_remotes_and_modes() {
     // Given.
     let sb = Sandbox::new();
     let (_, copy) = cloned_with_feature(&sb);
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
     let q = repo_query(&copy);
-    let push = |rest: &str| post(port, &format!("/api/push?{q}&{rest}")).0;
+    let push = |rest: &str| post(&server, &format!("/api/push?{q}&{rest}")).0;
 
     // When.
     let refused = [
@@ -429,15 +385,15 @@ fn merge_fast_forwards_by_default_and_can_force_a_merge_commit() {
     // Given.
     let sb = Sandbox::new();
     let (repo, side) = with_side_branch(&sb);
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
     let q = repo_query(&repo);
 
     // When.
-    let (as_get, _) = get(port, &format!("/api/merge?{q}&ref=side&mode=fast-forward"));
-    let (forward, body) = post(port, &format!("/api/merge?{q}&ref=side&mode=fast-forward"));
+    let (as_get, _) = get(&server, &format!("/api/merge?{q}&ref=side&mode=fast-forward"));
+    let (forward, body) = post(&server, &format!("/api/merge?{q}&ref=side&mode=fast-forward"));
     let after_forward = git(&repo, &["rev-parse", "HEAD"]);
     git(&repo, &["reset", "-q", "--hard", "HEAD~1"]);
-    let (merged, _) = post(port, &format!("/api/merge?{q}&ref=side&mode=merge-commit"));
+    let (merged, _) = post(&server, &format!("/api/merge?{q}&ref=side&mode=merge-commit"));
 
     // Then.
     assert_eq!(as_get, 400);
@@ -454,15 +410,15 @@ fn merge_can_squash_or_stop_before_committing() {
     let sb = Sandbox::new();
     let (repo, _) = with_side_branch(&sb);
     let base = git(&repo, &["rev-parse", "HEAD"]);
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
     let q = repo_query(&repo);
 
     // When.
-    let (squashed, body) = post(port, &format!("/api/merge?{q}&ref=side&mode=squash"));
+    let (squashed, body) = post(&server, &format!("/api/merge?{q}&ref=side&mode=squash"));
     let staged = git(&repo, &["diff", "--cached", "--name-only"]);
     let head_after_squash = git(&repo, &["rev-parse", "HEAD"]);
     git(&repo, &["reset", "-q", "--hard"]);
-    let (pending, _) = post(port, &format!("/api/merge?{q}&ref=side&mode=fast-forward&commit=0"));
+    let (pending, _) = post(&server, &format!("/api/merge?{q}&ref=side&mode=fast-forward&commit=0"));
 
     // Then.
     assert_eq!(squashed, 200, "{body}");
@@ -481,16 +437,16 @@ fn merge_reports_conflicts_and_leaves_them_to_resolve() {
     commit(&repo, "a.txt", "theirs");
     git(&repo, &["switch", "-q", "main"]);
     commit(&repo, "a.txt", "ours");
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
     let q = repo_query(&repo);
 
     // When.
-    let (status, body) = post(port, &format!("/api/merge?{q}&ref=side&mode=fast-forward"));
+    let (status, body) = post(&server, &format!("/api/merge?{q}&ref=side&mode=fast-forward"));
 
     // Then.
     assert_eq!(status, 400);
     assert!(body.contains("conflicts in a.txt") && body.contains("continue or abort"), "{body}");
-    let state = json(port, &format!("/api/state?{q}"));
+    let state = json(&server, &format!("/api/state?{q}"));
     assert_eq!((state["status"]["conflicts"].as_u64(), state["operation"].as_str()), (Some(1), Some("merge")));
 }
 
@@ -499,9 +455,9 @@ fn merge_refuses_what_it_cannot_merge() {
     // Given.
     let sb = Sandbox::new();
     let (repo, _) = with_side_branch(&sb);
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
     let q = repo_query(&repo);
-    let merge = |rest: &str| post(port, &format!("/api/merge?{q}&{rest}"));
+    let merge = |rest: &str| post(&server, &format!("/api/merge?{q}&{rest}"));
 
     // When.
     let refused = [
@@ -536,10 +492,10 @@ fn fetch_uses_the_ssh_command_the_user_configured() {
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
     git(&repo, &["remote", "add", "origin", "ssh://git.example.invalid/repo.git"]);
     git(&repo, &["config", "core.sshCommand", script.to_str().unwrap()]);
-    let port = start(vec![sb.0.clone()], None);
+    let server = start(vec![sb.0.clone()], None);
 
     // When.
-    let (status, _) = post(port, &format!("/api/fetch?{}", repo_query(&repo)));
+    let (status, _) = post(&server, &format!("/api/fetch?{}", repo_query(&repo)));
 
     // Then.
     assert_eq!(status, 400, "the fake ssh fails the fetch");

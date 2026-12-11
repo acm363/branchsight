@@ -26,7 +26,6 @@ development files (see [Install](docs/how-to/install.md#from-source)).
 
 ```bash
 scripts/check.sh                                     # every test, then a build of the app
-cargo run -- serve                                   # the page on http://localhost:7420, reloaded by hand
 cd app && npx @tauri-apps/cli@2 dev                  # the desktop app
 ```
 
@@ -34,8 +33,8 @@ The [architecture](docs/explanation/architecture.md) explains how the pieces fit
 
 ## Conventions
 
-- **Tests first for behaviour.** Server behaviour is tested end to end in `tests/` (`history.rs`, `diffs.rs`,
-  `actions.rs`, `serve.rs`) against throwaway repositories; page logic that needs no screen lives in plain modules
+- **Tests first for behaviour.** Core behaviour is tested end to end in `tests/` (`history.rs`, `diffs.rs`,
+  `actions.rs`, `routing.rs`) against throwaway repositories; page logic that needs no screen lives in plain modules
   tested in `tests/js` with `node --test`. Tests are written as `// Given.` / `// When.` / `// Then.`.
 - **Safety.** Anything that changes a repository needs a `POST` route, validated inputs and an end-to-end test that
   tries to abuse it; see [what BranchSight changes](docs/explanation/safety.md).

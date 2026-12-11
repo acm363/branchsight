@@ -9,7 +9,7 @@
 | branch picker | which branches the graph shows; type to filter, `enter` or click to toggle |
 | commit count | commits shown; `(limit)` when the limit cut the history |
 | limit | 10, 20, 100, 500, 1k, 5k (default), 20k, all |
-| terminal (desktop app) | open or hide the [terminal panel](#terminal-desktop-app); next to the limit |
+| terminal | open or hide the [terminal panel](#terminal); next to the limit |
 | ⇣ fetch | `git fetch --all --prune` |
 | auto | fetch every 2 minutes while the window is visible |
 | ⟳ | reload now |
@@ -22,7 +22,7 @@ release after.
 | Menu | Item |
 |---|---|
 | File | Open project… · Close project (next launch starts on the picker) |
-| View | Text size `−` `+` `reset` · Theme `System` `Light` `Dark` · Diff panel `Right` `Bottom` · Terminal `Bottom` `Right` `Left` (desktop app) · Language |
+| View | Text size `−` `+` `reset` · Theme `System` `Light` `Dark` · Diff panel `Right` `Bottom` · Terminal `Bottom` `Right` `Left` · Language |
 | Help | keyboard and mouse shortcuts · version · the newer release, if any · Check GitHub for new versions |
 
 ## Keyboard
@@ -37,8 +37,8 @@ release after.
 | `c` | copy the selected commit's hash |
 | `f` | fetch |
 | `r` | reload |
-| `ctrl`+`j` (`cmd`+`j`) | open a terminal, or another one (desktop app) |
-| `ctrl`+`shift`+`j` | open the system terminal on the repository (desktop app) |
+| `ctrl`+`j` (`cmd`+`j`) | open a terminal, or another one |
+| `ctrl`+`shift`+`j` | open the system terminal on the repository |
 | `esc` | close the diff view, the open menu, the picker or the diff panel |
 
 ## Mouse
@@ -101,10 +101,9 @@ are still in conflict, **Continue** and **Abort**.
 | N unmodified lines | lines more than 3 away from a change, folded; click to unfold them |
 | `esc` or ✕ Close | back to the graph |
 
-## Terminal (desktop app)
+## Terminal
 
-Only in the desktop app. `branchsight-cli serve` ships no terminal: a shell over HTTP would be remote code
-execution on the host, so the commands and the terminal assets are compiled into the app alone.
+A shell for the open repository, embedded in the window.
 
 | Element | Role |
 |---|---|
